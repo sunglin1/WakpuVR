@@ -26,7 +26,7 @@ namespace WakpuVR
         [Header("UI")]
         [SerializeField] private RectTransform panel;
         [SerializeField] private RectTransform content;
-        [SerializeField] private RectTransform slotTemplate;
+        [SerializeField] private RectTransform[] slotViews;
         [SerializeField] private Text pageLabel;
         [SerializeField] private Vector3 panelPosition = new Vector3(0f, -0.12f, 0.75f);
         [SerializeField, Min(0.0001f)] private float uiScale = 0.001f;
@@ -84,7 +84,7 @@ namespace WakpuVR
             head = camera;
             panel = window;
             content = list;
-            slotTemplate = template;
+
             pageLabel = window.Find("Page Label")?.GetComponent<Text>();
             leftController = leftHand;
             leftInteractor = leftNearFar;
@@ -112,6 +112,7 @@ namespace WakpuVR
             selectFilter = new XRSelectFilterDelegate((interactor, interactable) =>
                 !IsOpen || interactor.IsSelecting(interactable));
             if (manager != null) manager.selectFilters.Add(selectFilter);
+            Rebuild();
             SetOpen(false);
         }
 
@@ -238,15 +239,13 @@ namespace WakpuVR
         
         private void Rebuild()
         {
-            foreach (Slot slot in slots)
-            {
-                if (slot.rect != null)
-                    Destroy(slot.rect.gameObject);
-            }
+            if (slotViews != null)
+                foreach (RectTransform view in slotViews)
+                    if (view != null) view.gameObject.SetActive(false);
 
             slots.Clear();
 
-            if (slotTemplate == null || content == null)
+            if (slotViews == null || slotViews.Length < SlotsPerPage || content == null)
                 return;
 
             int totalItems = stored.Count + (hasMainGateKey ? 1 : 0);
@@ -269,7 +268,8 @@ namespace WakpuVR
 
             for (int index = start; index < end; index++)
             {
-                RectTransform rect = Instantiate(slotTemplate, content);
+                RectTransform rect = slotViews[index - start];
+                if (rect == null) continue;
                 rect.gameObject.SetActive(true);
 
                 Image slotImage = rect.GetComponent<Image>();
@@ -281,16 +281,16 @@ namespace WakpuVR
 
                     if (item == null)
                     {
-                        Destroy(rect.gameObject);
+                        rect.gameObject.SetActive(false);
                         continue;
                     }
 
-                    rect.name = $"WakpuBall {item.Id.Substring(0, 6)}";
+                    rect.name = $"왁뿌볼 {item.Id.Substring(0, 6)}";
 
                     if (label != null)
                     {
                         label.text =
-                            $"WAKPU BALL\n" +
+                            $"왁뿌볼\n" +
                             $"{item.Ball.RemainingUses} / " +
                             $"{item.Ball.InitialUses}";
                     }
@@ -305,10 +305,10 @@ namespace WakpuVR
                 }
                 else
                 {
-                    rect.name = "MainGateKey";
+                    rect.name = "정문 열쇠";
 
                     if (label != null)
-                        label.text = "MAIN GATE KEY";
+                        label.text = "정문 열쇠";
 
                     slots.Add(new Slot
                     {

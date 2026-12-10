@@ -42,6 +42,7 @@ namespace WakpuVR
         public event Action<WakpuBall> Used;
         public event Action<WakpuBall> Depleted;
 
+        public float DepletionDuration => Mathf.Max(destroyDelay, squeezeDuration);
         public int RemainingUses { get; private set; }
         public int InitialUses { get; private set; }
         public float NoiseRadius => noiseRadius;
@@ -53,13 +54,6 @@ namespace WakpuVR
             visualRoot = visualRoot != null ? visualRoot : transform;
             ballRenderer = ballRenderer != null ? ballRenderer : GetComponentInChildren<Renderer>();
             audioSource = audioSource != null ? audioSource : GetComponent<AudioSource>();
-
-            if (audioSource == null)
-            {
-                audioSource = gameObject.AddComponent<AudioSource>();
-                audioSource.spatialBlend = 1f;
-                audioSource.playOnAwake = false;
-            }
 
             if (fearSystem == null)
                 fearSystem = FindFirstObjectByType<FearSystem>();
@@ -133,7 +127,7 @@ namespace WakpuVR
                 grabInteractable.enabled = false;
                 HeldBallChanged?.Invoke(null);
                 Depleted?.Invoke(this);
-                Destroy(gameObject, Mathf.Max(destroyDelay, squeezeDuration));
+                StartCoroutine(DeactivateAfterFeedback());
             }
 
             return true;
@@ -141,7 +135,8 @@ namespace WakpuVR
 
         private void PlaySound()
         {
-            AudioClip clip = useSound != null ? useSound : ProceduralCrunchClip.Value;
+            if (audioSource == null || useSound == null) return;
+            AudioClip clip = useSound;
             audioSource.pitch = UnityEngine.Random.Range(0.92f, 1.08f);
             audioSource.PlayOneShot(clip);
         }
@@ -163,20 +158,7 @@ namespace WakpuVR
             Vector3 settledScale = initialVisualScale * damageScale;
             Vector3 squeezedScale = Vector3.Scale(settledScale, new Vector3(1f + squeezeAmount, 1f - squeezeAmount, 1f + squeezeAmount));
 
-            Renderer[] renderers = visualRoot.GetComponentsInChildren<Renderer>(true);
-            foreach (Renderer stageRenderer in renderers)
-            {
-                Color damagedColor = Color.Lerp(initialColor, new Color(0.18f, 0.06f, 0.22f, 1f), damage);
-                foreach (Material material in stageRenderer.materials)
-                {
-                    if (material.name.Contains("Interior"))
-                        continue;
-                    if (material.HasProperty("_BaseColor"))
-                        material.SetColor("_BaseColor", damagedColor);
-                    else if (material.HasProperty("_Color"))
-                        material.color = damagedColor;
-                }
-            }
+            SetDamageColor(Color.Lerp(initialColor, new Color(0.18f, 0.06f, 0.22f, 1f), damage));
 
             float halfDuration = squeezeDuration * 0.5f;
             for (float elapsed = 0f; elapsed < halfDuration; elapsed += Time.deltaTime)
@@ -217,40 +199,51 @@ namespace WakpuVR
             }
         }
 
-        private static class ProceduralCrunchClip
+        private IEnumerator DeactivateAfterFeedback()
         {
-            private static AudioClip clip;
+            yield return new WaitForSeconds(DepletionDuration);
+            gameObject.SetActive(false);
+        }
 
-            public static AudioClip Value
+        public void ResetForRespawn(Vector3 position, Quaternion rotation)
+        {
+            StopAllCoroutines();
+            feedbackRoutine = null;
+            depleted = false;
+            InitialUses = UnityEngine.Random.Range(minimumUses, maximumUses + 1);
+            RemainingUses = InitialUses;
+            visualRoot.localScale = initialVisualScale;
+            transform.SetPositionAndRotation(position, rotation);
+            var body = GetComponent<Rigidbody>();
+            body.isKinematic = false;
+            body.useGravity = true;
+            body.linearVelocity = Vector3.zero;
+            body.angularVelocity = Vector3.zero;
+            if (crumbleParticles != null) crumbleParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            if (audioSource != null) audioSource.Stop();
+            SetDamageStage(0);
+            SetDamageColor(initialColor);
+            grabInteractable.enabled = true;
+            gameObject.SetActive(true);
+            UsesChanged?.Invoke(this);
+        }
+
+        private void SetDamageColor(Color color)
+        {
+            foreach (Renderer stageRenderer in visualRoot.GetComponentsInChildren<Renderer>(true))
             {
-                get
+                Material[] materials = stageRenderer.sharedMaterials;
+                var properties = new MaterialPropertyBlock();
+                for (int i = 0; i < materials.Length; i++)
                 {
-                    if (clip == null)
-                        clip = Create();
-                    return clip;
+                    Material material = materials[i];
+                    if (material == null || material.name.Contains("Interior")) continue;
+                    stageRenderer.GetPropertyBlock(properties, i);
+                    if (material.HasProperty("_BaseColor")) properties.SetColor("_BaseColor", color);
+                    else if (material.HasProperty("_Color")) properties.SetColor("_Color", color);
+                    stageRenderer.SetPropertyBlock(properties, i);
+                    properties.Clear();
                 }
-            }
-
-            private static AudioClip Create()
-            {
-                const int sampleRate = 22050;
-                const float duration = 0.12f;
-                int sampleCount = Mathf.CeilToInt(sampleRate * duration);
-                float[] samples = new float[sampleCount];
-                var random = new System.Random(7421);
-
-                for (int i = 0; i < sampleCount; i++)
-                {
-                    float time = (float)i / sampleRate;
-                    float envelope = Mathf.Pow(1f - i / (float)sampleCount, 2f);
-                    float tone = Mathf.Sin(2f * Mathf.PI * (150f - 500f * time) * time);
-                    float noise = (float)(random.NextDouble() * 2.0 - 1.0);
-                    samples[i] = (tone * 0.32f + noise * 0.2f) * envelope;
-                }
-
-                AudioClip generated = AudioClip.Create("WakpuBall Procedural Crunch", sampleCount, 1, sampleRate, false);
-                generated.SetData(samples, 0);
-                return generated;
             }
         }
 

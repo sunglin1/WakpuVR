@@ -6,6 +6,12 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/Title.unity
+    guid: ba080e4273a04016bc8b88e33d815a92
+  - enabled: 1
+    path: Assets/Scenes/Wakpu_Map.unity
+    guid: d055bf750abab1e4188ead14609fab64
+  - enabled: 1
     path: Assets/Scenes/SampleScene.unity
     guid: 55daccc09a3b69647bbab145b54a3ab3
   - enabled: 1

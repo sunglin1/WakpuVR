@@ -6,6 +6,7 @@ using TMPro;
 public class DialogueManager : MonoBehaviour
 {
     public static DialogueManager Instance { get; private set; }
+    public event System.Action EndingNarrationCompleted;
 
     [Header("대사 UI")]
     [SerializeField] private GameObject dialoguePanel;
@@ -34,6 +35,9 @@ public class DialogueManager : MonoBehaviour
 
     private bool isDialogueActive;
     private bool isNarration;
+    private bool isEndingNarration;
+    private bool endingNarrationStarted;
+    private bool enabledNextAction;
 
     private TMP_FontAsset defaultNameFont;
     private TMP_FontAsset defaultDialogueFont;
@@ -59,7 +63,8 @@ public class DialogueManager : MonoBehaviour
         if (nextAction == null) return;
 
         nextAction.action.performed += OnNextPressed;
-        nextAction.action.Enable();
+        enabledNextAction = !nextAction.action.enabled;
+        if (enabledNextAction) nextAction.action.Enable();
     }
 
     private void OnDisable()
@@ -67,7 +72,13 @@ public class DialogueManager : MonoBehaviour
         if (nextAction == null) return;
 
         nextAction.action.performed -= OnNextPressed;
-        nextAction.action.Disable();
+        if (enabledNextAction) nextAction.action.Disable();
+        enabledNextAction = false;
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
     }
 
     private void Start()
@@ -97,7 +108,7 @@ public class DialogueManager : MonoBehaviour
     // NPC 대화 시작
     public void StartDialogue(NPCDialogue npc)
     {
-        if (isDialogueActive) return;
+        if (isDialogueActive || endingNarrationStarted) return;
         if (npc == null || npc.lines == null) return;
         if (npc.lines.Length == 0) return;
 
@@ -124,19 +135,28 @@ public class DialogueManager : MonoBehaviour
     // 시작 나레이션
     public void PlayStartNarration()
     {
-        StartNarration(startNarration);
+        if (!endingNarrationStarted) StartNarration(startNarration);
     }
 
     // 엔딩 나레이션
     public void PlayEndingNarration()
     {
-        StartNarration(endingNarration);
+        if (endingNarrationStarted) return;
+        endingNarrationStarted = true;
+        StartNarration(endingNarration, true);
     }
 
-    private void StartNarration(string[] lines)
+    private void StartNarration(string[] lines, bool ending = false)
     {
         if (lines == null || lines.Length == 0)
+        {
+            if (ending)
+            {
+                EndDialogue();
+                EndingNarrationCompleted?.Invoke();
+            }
             return;
+        }
 
         // 진행 중인 대화 종료
         EndDialogue();
@@ -146,6 +166,7 @@ public class DialogueManager : MonoBehaviour
         lineIndex = 0;
 
         isNarration = true;
+        isEndingNarration = ending;
         isDialogueActive = true;
 
         // 나레이션은 이름 숨기기
@@ -172,7 +193,9 @@ public class DialogueManager : MonoBehaviour
 
         if (lineIndex >= currentLines.Length)
         {
+            bool completedEnding = isEndingNarration;
             EndDialogue();
+            if (completedEnding) EndingNarrationCompleted?.Invoke();
         }
         else
         {
@@ -189,6 +212,7 @@ public class DialogueManager : MonoBehaviour
     {
         isDialogueActive = false;
         isNarration = false;
+        isEndingNarration = false;
 
         currentNPC = null;
         currentLines = null;

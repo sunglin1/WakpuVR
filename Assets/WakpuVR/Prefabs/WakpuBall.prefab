@@ -496,7 +496,7 @@ MonoBehaviour:
   m_MatchAttachRotation: 1
   m_SnapToColliderVolume: 1
   m_ReinitializeDynamicAttachEverySingleGrab: 1
-  m_AttachEaseInTime: 0.15
+  m_AttachEaseInTime: 0
   m_MovementType: 2
   m_PredictedVisualsTransform: {fileID: 0}
   m_VelocityDamping: 1
@@ -539,7 +539,7 @@ MonoBehaviour:
   m_StartingSingleGrabTransformers: []
   m_StartingMultipleGrabTransformers: []
   m_AddDefaultGrabTransformers: 1
-  m_FarAttachMode: 0
+  m_FarAttachMode: 1
   m_LimitLinearVelocity: 0
   m_LimitAngularVelocity: 0
   m_MaxLinearVelocityDelta: 10
@@ -667,7 +667,7 @@ MonoBehaviour:
   - {fileID: 6061330761278134395}
   crumbleParticles: {fileID: 3498156940259949726}
   audioSource: {fileID: 1669922098766523039}
-  useSound: {fileID: 0}
+  useSound: {fileID: 8300000, guid: 4d9c5e00d1743e94fbb73904a5350c5a, type: 3}
   finalScaleMultiplier: 0.72
   squeezeDuration: 0.13
   squeezeAmount: 0.14

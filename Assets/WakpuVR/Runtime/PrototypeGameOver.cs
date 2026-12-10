@@ -8,14 +8,20 @@ namespace WakpuVR
     {
         [SerializeField] private FearSystem fear;
         [SerializeField] private PrototypeHUD hud;
-        [SerializeField] private Image fadeImage;
+        [SerializeField] private CanvasGroup gameOverPanel;
+        [SerializeField] private AudioSource gameOverSound;
+
         [SerializeField] private Behaviour[] controlsToDisable;
         [SerializeField, Min(0f)] private float fadeDuration = 1f;
         public bool IsGameOver { get; private set; }
+        public bool IsGameCleared { get; private set; }
+        public bool IsGameFinished => IsGameOver || IsGameCleared;
 
         public void Configure(FearSystem fearSystem, PrototypeHUD prototypeHud, Image fade, Behaviour[] controls)
         {
-            fear = fearSystem; hud = prototypeHud; fadeImage = fade; controlsToDisable = controls;
+            fear = fearSystem;
+            hud = prototypeHud;
+            controlsToDisable = controls;
         }
 
         private void Start()
@@ -35,30 +41,42 @@ namespace WakpuVR
 
         public void EndGame()
         {
-            if (IsGameOver) return;
+            if (IsGameFinished) return;
             IsGameOver = true;
             fear?.SetFear(fear.MaximumFear);
-            if (controlsToDisable != null)
-                foreach (Behaviour control in controlsToDisable)
-                    if (control != null) control.enabled = false;
+            DisableLocomotion();
             StartCoroutine(Fade());
+            if (gameOverSound != null) gameOverSound.Play();
+            SceneTransition.Instance?.LoadScene("Title", 2f);
+        }
+
+        public bool CompleteGame()
+        {
+            if (IsGameFinished) return false;
+            IsGameCleared = true;
+            DisableLocomotion();
+            return true;
+        }
+
+        private void DisableLocomotion()
+        {
+            if (controlsToDisable == null) return;
+            foreach (Behaviour control in controlsToDisable)
+                if (control != null) control.enabled = false;
         }
 
         private IEnumerator Fade()
         {
-            if (fadeImage != null)
+            if (gameOverPanel != null)
             {
-                Color color = fadeImage.color;
                 for (float elapsed = 0f; elapsed < fadeDuration; elapsed += Time.unscaledDeltaTime)
                 {
-                    color.a = Mathf.Clamp01(elapsed / Mathf.Max(0.01f, fadeDuration));
-                    fadeImage.color = color;
+                    gameOverPanel.alpha = Mathf.Clamp01(elapsed / Mathf.Max(0.01f, fadeDuration));
                     yield return null;
                 }
-                color.a = 1f;
-                fadeImage.color = color;
+
+                gameOverPanel.alpha = 1f;
             }
-            hud?.ShowGameOver();
         }
     }
 }

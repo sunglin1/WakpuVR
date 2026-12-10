@@ -31,7 +31,7 @@ namespace WakpuVR
 
         private void Update()
         {
-            if (Time.timeScale <= 0f || (gameOver != null && gameOver.IsGameOver))
+            if (Time.timeScale <= 0f || (gameOver != null && gameOver.IsGameFinished))
                 return;
             float rate = baseIncreasePerSecond + (ghost != null && ghost.IsChasing ? chaseIncreasePerSecond : 0f);
             SetFear(CurrentFear + rate * Time.deltaTime);

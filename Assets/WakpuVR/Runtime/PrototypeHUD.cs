@@ -22,11 +22,6 @@ namespace WakpuVR
             if (gameOverText != null) gameOverText.gameObject.SetActive(false);
         }
 
-        public void ShowGameOver()
-        {
-            if (gameOverText != null) gameOverText.gameObject.SetActive(true);
-        }
-
         public void Configure(FearSystem fear, Slider slider, Text fearLabel, Text ballLabel, Text hintLabel)
         {
             fearSystem = fear;
@@ -39,10 +34,6 @@ namespace WakpuVR
         private void OnEnable()
         {
             WakpuBall.HeldBallChanged += OnHeldBallChanged;
-        }
-
-        private void Start()
-        {
             if (fearSystem == null)
                 fearSystem = FindFirstObjectByType<FearSystem>();
 
@@ -94,7 +85,19 @@ namespace WakpuVR
             }
 
             if (fearText != null)
-                fearText.text = $"FEAR  {Mathf.RoundToInt(current)} / {Mathf.RoundToInt(maximum)}";
+            {
+                if (current / maximum < 0.1f)
+                    fearText.text = "지금은 괜찮아!";
+                else if (current / maximum < 0.3f)
+                    fearText.text = "아까 왔던 곳인가?";
+                else if (current / maximum < 0.5f)
+                    fearText.text = "좀 춥네... 덜덜덜";
+                else if (current / maximum < 0.8f)
+                    fearText.text = "으앙... 엄마... 무서웟!!!";
+                else
+                    fearText.text = "살려주세요!!!!!!!!!!!!";
+            }
+                
             if (fearFill != null)
                 fearFill.color = Color.Lerp(new Color(0.82f, 0.15f, 0.32f), Color.red, current / maximum);
         }
@@ -104,12 +107,12 @@ namespace WakpuVR
             if (ballText != null)
             {
                 ballText.text = heldBall == null
-                    ? "WAKPU BALL  --"
-                    : $"WAKPU BALL  Uses: {heldBall.RemainingUses} / {heldBall.InitialUses}";
+                    ? ""
+                    : $"왁뿌볼 사용 횟수: {heldBall.RemainingUses} / {heldBall.InitialUses}";
             }
 
             if (hintText != null)
-                hintText.text = heldBall == null ? "Grab a Wakpu Ball" : "Press Activate / Trigger to squeeze";
+                hintText.text = heldBall == null ? "왁뿌볼로 무서움을 달래자..." : "트리거 버튼으로 꾹꾹";
         }
     }
 }
